@@ -1,0 +1,17 @@
+{
+  "name": "매직 큐브 해결사",
+  "short_name": "큐브 해결사",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#E5E7EB",
+  "theme_color": "#1F2937",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
