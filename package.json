@@ -1,0 +1,11 @@
+{
+  "name": "rubiks-cube-solver-app",
+  "private": true,
+  "scripts": {
+    "test": "node --test solver.test.js"
+  },
+  "devDependencies": {
+    "cubejs": "1.3.2",
+    "rubiks-cube-solver": "1.2.0"
+  }
+}
