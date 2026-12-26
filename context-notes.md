@@ -6,4 +6,4 @@
 - **색 추출 위치.** 영상은 `object-fit: cover`로 잘려 보이는데 추출은 전체 프레임을 찌그러뜨려 읽고 있었다. 같은 방식으로 잘라 읽는다.
 - **카메라 시작.** `await video.play()` 뒤에 등록한 `onloadedmetadata`는 이미 지나간 이벤트라 실행되지 않는다.
 - **CDN 버전 고정.** `index.html`, `solver.js`, `sw.js`의 주소가 정확히 같아야 오프라인에서 동작한다. 파일을 바꾸면 `?v=`와 `CACHE_NAME`을 함께 올린다.
-- **남겨둔 것.** `test.py`, `test3.py`, `test_kociemba.py`, `extract_facelets.py`, `test_cfop.js`는 과거 디버그용 스크립트로 보이며 삭제하지 않았다.
+- **디버그 스크립트 삭제.** 앱에서 쓰지 않던 `test.py`, `test3.py`, `test_kociemba.py`, `extract_facelets.py`, `test_cfop.js`를 삭제했다. 필요하면 git 기록에서 복구한다.
