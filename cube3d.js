@@ -217,18 +217,11 @@ window.init3DCube = function(scannedColors) {
         else if (face === 'L') { axis.set(1, 0, 0); coord = 'x'; filterValue = -1.05; angle = Math.PI / 2; }
         else if (face === 'F') { axis.set(0, 0, 1); coord = 'z'; filterValue = 1.05; }
         else if (face === 'B') { axis.set(0, 0, 1); coord = 'z'; filterValue = -1.05; angle = Math.PI / 2; }
-        // Wide moves
-        else if (face === 'u') { axis.set(0, 1, 0); coord = 'y'; filterValue = 0; }
-        else if (face === 'd') { axis.set(0, 1, 0); coord = 'y'; filterValue = 0; angle = Math.PI / 2; }
-        else if (face === 'r') { axis.set(1, 0, 0); coord = 'x'; filterValue = 0; }
-        else if (face === 'l') { axis.set(1, 0, 0); coord = 'x'; filterValue = 0; angle = Math.PI / 2; }
-        else if (face === 'f') { axis.set(0, 0, 1); coord = 'z'; filterValue = 0; }
-        else if (face === 'b') { axis.set(0, 0, 1); coord = 'z'; filterValue = 0; angle = Math.PI / 2; }
 
         if (modifier === "'") angle *= -1;
         if (modifier === "2") angle *= 2;
 
-        return { axis, angle, coord, filterValue, face };
+        return { axis, angle, coord, filterValue };
     }
 
     const friendlyMoveNames = {
@@ -237,22 +230,23 @@ window.init3DCube = function(scannedColors) {
         'R': "오른쪽(빨강) 면을 ⬆️위로", 'R\'': "오른쪽(빨강) 면을 ⬇️아래로", 'R2': "오른쪽(빨강) 면을 두 번",
         'L': "왼쪽(주황) 면을 ⬇️아래로", 'L\'': "왼쪽(주황) 면을 ⬆️위로", 'L2': "왼쪽(주황) 면을 두 번",
         'F': "앞쪽(초록) 면을 🔄시계방향으로", 'F\'': "앞쪽(초록) 면을 🔄반시계방향으로", 'F2': "앞쪽(초록) 면을 두 번",
-        'B': "뒷쪽(파랑) 면을 🔄반시계방향으로", 'B\'': "뒷쪽(파랑) 면을 🔄시계방향으로", 'B2': "뒷쪽(파랑) 면을 두 번",
-        'u': "위쪽 두 줄을 전체적으로 ⬅️왼쪽으로", 'u\'': "위쪽 두 줄을 전체적으로 ➡️오른쪽으로", 'u2': "위쪽 두 줄을 두 번",
-        'd': "아래쪽 두 줄을 ➡️오른쪽으로", 'd\'': "아래쪽 두 줄을 ⬅️왼쪽으로", 'd2': "아래쪽 두 줄을 두 번",
-        'r': "오른쪽 두 줄을 ⬆️위로", 'r\'': "오른쪽 두 줄을 ⬇️아래로", 'r2': "오른쪽 두 줄을 두 번",
-        'l': "왼쪽 두 줄을 ⬇️아래로", 'l\'': "왼쪽 두 줄을 ⬆️위로", 'l2': "왼쪽 두 줄을 두 번",
-        'f': "앞쪽 두 줄을 🔄시계방향으로", 'f\'': "앞쪽 두 줄을 🔄반시계방향으로", 'f2': "앞쪽 두 줄을 두 번",
-        'b': "뒷쪽 두 줄을 🔄반시계방향으로", 'b\'': "뒷쪽 두 줄을 🔄시계방향으로", 'b2': "뒷쪽 두 줄을 두 번"
+        'B': "뒷쪽(파랑) 면을 🔄반시계방향으로", 'B\'': "뒷쪽(파랑) 면을 🔄시계방향으로", 'B2': "뒷쪽(파랑) 면을 두 번"
     };
 
     window.isAnimatingMove = false;
+
+    // Changing the mode mid-move or mid-calculation would corrupt the cube state
+    function setModeEnabled(enabled) {
+        document.querySelectorAll('input[name="solveMode"]').forEach(radio => { radio.disabled = !enabled; });
+    }
+
     let pivot = new THREE.Group();
     scene.add(pivot);
 
     function animateMove(move, duration, callback) {
         window.isAnimatingMove = true;
-        const { axis, angle, coord, filterValue, face } = getAxisAndAngles(move);
+        setModeEnabled(false);
+        const { axis, angle, coord, filterValue } = getAxisAndAngles(move);
         
         cubeGroup.add(pivot);
         pivot.rotation.set(0,0,0);
@@ -262,21 +256,7 @@ window.init3DCube = function(scannedColors) {
         for (let i = cubeGroup.children.length - 1; i >= 0; i--) {
             const child = cubeGroup.children[i];
             if (child === pivot) continue;
-            // For wide moves (filterValue 0), we want to grab everything on that side of the axis inclusive of 0.
-            let condition = false;
-            const pVal = Math.round(child.position[coord] / 1.05);
-            if (filterValue === 0) {
-                if (coord === 'x' && face === 'r') condition = pVal >= 0;
-                else if (coord === 'x' && face === 'l') condition = pVal <= 0;
-                else if (coord === 'y' && face === 'u') condition = pVal >= 0;
-                else if (coord === 'y' && face === 'd') condition = pVal <= 0;
-                else if (coord === 'z' && face === 'f') condition = pVal >= 0;
-                else if (coord === 'z' && face === 'b') condition = pVal <= 0;
-            } else {
-                condition = Math.abs(child.position[coord] - filterValue) < 0.1;
-            }
-            
-            if (condition) {
+            if (Math.abs(child.position[coord] - filterValue) < 0.1) {
                 targets.push(child);
             }
         }
@@ -307,6 +287,7 @@ window.init3DCube = function(scannedColors) {
                 }
                 pivot.rotation.set(0,0,0);
                 window.isAnimatingMove = false;
+                setModeEnabled(true);
                 if(callback) callback();
             }
         }
@@ -343,11 +324,15 @@ window.init3DCube = function(scannedColors) {
 
     window.tryCalculateSolve = function() {
         instEl.innerText = "해결책을 계산 중입니다...";
+        setModeEnabled(false);
+        document.getElementById('prevStepBtn').style.display = 'none';
+        document.getElementById('nextStepBtn').style.display = 'none';
         
         setTimeout(async () => {
             const modeInput = document.querySelector('input[name="solveMode"]:checked');
             const mode = modeInput ? modeInput.value : 'fast';
             const result = await solveCube(window.globalScannedColors, mode);
+            setModeEnabled(true);
             
             if (result.error) {
                 window.isEditMode = true;
@@ -402,12 +387,7 @@ window.init3DCube = function(scannedColors) {
                 }
                 const badge = `<span style="background:#1F2937; color:#FCD34D; padding:3px 8px; border-radius:4px; font-family:monospace; margin-right:5px; font-size:1.1rem;">${move}</span>`;
                 
-                let wideMoveTip = "";
-                if (move[0] === move[0].toLowerCase() && move[0] !== move[0].toUpperCase()) {
-                    wideMoveTip = `<div style="background:#FFF1F2; color:#E11D48; padding:8px; border-radius:6px; margin-top:8px; font-size:0.85rem; border:1px solid #FFE4E6;">⚠️ <b>주의:</b> 기호가 소문자(${move[0]})입니다! 한 줄이 아니라 <b>두 줄을 한꺼번에 잡고</b> 돌려주세요!</div>`;
-                }
-
-                instEl.innerHTML = `${phaseHtml}<span style="font-size:0.85rem;color:#4B5563;display:block;margin-bottom:8px;">💡 기준 방향: 항상 <b>초록색을 앞</b>, <b>하얀색을 위</b>로 두고 잡은 상태에서 똑같이 따라하세요! 화면을 드래그해서 뒷면을 볼 수 있습니다.</span><strong style="font-size:1.1rem;color:var(--primary); line-height:1.5;">${currentStep+1}/${moves.length}단계: ${badge} ${friendlyMoveNames[move] || ''}</strong>${wideMoveTip}`;
+                instEl.innerHTML = `${phaseHtml}<span style="font-size:0.85rem;color:#4B5563;display:block;margin-bottom:8px;">💡 기준 방향: 항상 <b>초록색을 앞</b>, <b>하얀색을 위</b>로 두고 잡은 상태에서 똑같이 따라하세요! 화면을 드래그해서 뒷면을 볼 수 있습니다.</span><strong style="font-size:1.1rem;color:var(--primary); line-height:1.5;">${currentStep+1}/${moves.length}단계: ${badge} ${friendlyMoveNames[move] || ''}</strong>`;
             }
 
             updateStepUI();
