@@ -67,8 +67,12 @@ function extractColors() {
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = canvas.width;
     tempCanvas.height = canvas.height;
-    const tctx = tempCanvas.getContext('2d');
-    tctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const tctx = tempCanvas.getContext('2d', { willReadFrequently: true });
+    // Crop like the video's object-fit: cover, so samples match the grid on screen
+    const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+    const drawW = video.videoWidth * scale;
+    const drawH = video.videoHeight * scale;
+    tctx.drawImage(video, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
 
     let faceGrid = [];
 
@@ -188,17 +192,13 @@ startBtn.addEventListener('click', async () => {
         // Safari iOS requires explicit play() call after setting srcObject
         await video.play();
 
-        video.onloadedmetadata = () => {
-            resizeCanvas();
-            drawGrid();
-            
-            startBtn.style.display = 'none';
-            captureBtn.style.display = 'inline-block';
-            document.getElementById('autoCaptureStatus').style.display = 'block';
-            document.getElementById('cubeGuide').style.display = 'block';
-            
-            updateUI();
-        };
+        startBtn.style.display = 'none';
+        captureBtn.style.display = 'inline-block';
+        document.getElementById('autoCaptureStatus').style.display = 'block';
+        document.getElementById('cubeGuide').style.display = 'block';
+        
+        updateUI();
+        drawGrid();
     } catch (err) {
         let msg = "카메라를 켤 수 없습니다.\n";
         if (err.name === 'NotAllowedError') msg += "브라우저의 카메라 권한 허용이 거부되었습니다.";
@@ -219,6 +219,7 @@ function updateUI() {
     isConfirming = false;
     document.getElementById('cameraSection').style.display = 'block';
     document.getElementById('confirmSection').style.display = 'none';
+    resizeCanvas(); // Size is 0 if the window was resized while the camera was hidden
     
     document.getElementById('prevFaceBtn').style.display = currentFaceIndex > 0 ? 'inline-block' : 'none';
     
@@ -333,6 +334,7 @@ document.getElementById('rejectBtn').addEventListener('click', () => {
     stableFrames = 0;
     document.getElementById('cameraSection').style.display = 'block';
     document.getElementById('confirmSection').style.display = 'none';
+    resizeCanvas();
 });
 
 document.getElementById('prevFaceBtn').addEventListener('click', () => {
@@ -357,6 +359,7 @@ document.getElementById('acceptBtn').addEventListener('click', () => {
 });
 
 function completeCapture() {
+    if (videoStream) videoStream.getTracks().forEach(track => track.stop());
     instructionText.innerHTML = "🎉 모든 면의 스캔이 끝났습니다!<br>이제 이 큐브를 어떻게 맞출지 계산해볼게요.";
     document.getElementById('cubeGuide').style.display = 'none';
     
