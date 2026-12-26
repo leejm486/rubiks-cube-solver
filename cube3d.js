@@ -10,11 +10,12 @@ const CUBE_COLORS = {
 };
 
 const EDITOR_PALETTE = [ 0xFFFFFF, 0xFFFF00, 0x00FF00, 0x0000FF, 0xFF8800, 0xFF0000 ];
+const BODY_COLOR = 0x2B2D33;
 const faceNamesArray = ['R', 'L', 'U', 'D', 'F', 'B'];
 
 function getFaceColor(faceName, x, y, z, scannedColors) {
     if (!scannedColors || !scannedColors[faceName]) {
-        return CUBE_COLORS[faceName];
+        return DISPLAY_COLORS[CUBE_COLORS[faceName]];
     }
     let row = 0, col = 0;
     
@@ -26,7 +27,24 @@ function getFaceColor(faceName, x, y, z, scannedColors) {
     else if (faceName === 'D') { row = 1 - z; col = x + 1; }
     
     const idx = row * 3 + col;
-    return scannedColors[faceName][idx] || 0x222222;
+    return DISPLAY_COLORS[scannedColors[faceName][idx]] || BODY_COLOR;
+}
+
+// White rounded square on a dark body; multiplied by the material color it looks like a sticker
+function createStickerTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#1A1B1F';
+    g.fillRect(0, 0, 256, 256);
+    g.fillStyle = g.strokeStyle = '#FFFFFF';
+    g.lineJoin = 'round';
+    g.lineWidth = 60;
+    g.strokeRect(46, 46, 164, 164);
+    g.fillRect(46, 46, 164, 164);
+    const texture = new THREE.CanvasTexture(c);
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return texture;
 }
 
 window.init3DCube = function(scannedColors) {
@@ -49,10 +67,9 @@ window.init3DCube = function(scannedColors) {
     const height = container.clientHeight;
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xE5E7EB);
 
     camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
-    camera.position.set(4, 4, 6);
+    camera.position.set(3.4, 3.4, 5.1);
     camera.lookAt(0, 0, 0);
 
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -70,6 +87,7 @@ window.init3DCube = function(scannedColors) {
     cubeGroup = new THREE.Group();
     scene.add(cubeGroup);
 
+    const stickerMap = createStickerTexture();
     const gap = 0.05;
     const size = 1;
 
@@ -79,12 +97,12 @@ window.init3DCube = function(scannedColors) {
                 const geometry = new THREE.BoxGeometry(size, size, size);
                 
                 const materials = [
-                    new THREE.MeshLambertMaterial({ color: x===1 ? getFaceColor('R', x, y, z, scannedColors) : 0x222222 }), // Right
-                    new THREE.MeshLambertMaterial({ color: x===-1 ? getFaceColor('L', x, y, z, scannedColors) : 0x222222 }), // Left
-                    new THREE.MeshLambertMaterial({ color: y===1 ? getFaceColor('U', x, y, z, scannedColors) : 0x222222 }),  // Top
-                    new THREE.MeshLambertMaterial({ color: y===-1 ? getFaceColor('D', x, y, z, scannedColors) : 0x222222 }), // Bottom
-                    new THREE.MeshLambertMaterial({ color: z===1 ? getFaceColor('F', x, y, z, scannedColors) : 0x222222 }),  // Front
-                    new THREE.MeshLambertMaterial({ color: z===-1 ? getFaceColor('B', x, y, z, scannedColors) : 0x222222 })  // Back
+                    new THREE.MeshLambertMaterial(x===1 ? { color: getFaceColor('R', x, y, z, scannedColors), map: stickerMap } : { color: BODY_COLOR }), // Right
+                    new THREE.MeshLambertMaterial(x===-1 ? { color: getFaceColor('L', x, y, z, scannedColors), map: stickerMap } : { color: BODY_COLOR }), // Left
+                    new THREE.MeshLambertMaterial(y===1 ? { color: getFaceColor('U', x, y, z, scannedColors), map: stickerMap } : { color: BODY_COLOR }),  // Top
+                    new THREE.MeshLambertMaterial(y===-1 ? { color: getFaceColor('D', x, y, z, scannedColors), map: stickerMap } : { color: BODY_COLOR }), // Bottom
+                    new THREE.MeshLambertMaterial(z===1 ? { color: getFaceColor('F', x, y, z, scannedColors), map: stickerMap } : { color: BODY_COLOR }),  // Front
+                    new THREE.MeshLambertMaterial(z===-1 ? { color: getFaceColor('B', x, y, z, scannedColors), map: stickerMap } : { color: BODY_COLOR })  // Back
                 ];
 
                 const cubelet = new THREE.Mesh(geometry, materials);
@@ -183,7 +201,7 @@ window.init3DCube = function(scannedColors) {
                     const newHex = EDITOR_PALETTE[pIdx];
                     
                     window.globalScannedColors[faceName][idx] = newHex;
-                    hit.object.material[matIdx].color.setHex(newHex);
+                    hit.object.material[matIdx].color.setHex(DISPLAY_COLORS[newHex]);
                     hit.object.material[matIdx].needsUpdate = true;
                 }
             }
@@ -193,7 +211,7 @@ window.init3DCube = function(scannedColors) {
     window.isSolveMode = false;
 
     function animate() {
-        if (!window.isAnimatingMove && !isUserDragging && !window.isSolveMode) {
+        if (!window.isAnimatingMove && !isUserDragging && !window.isSolveMode && !window.isEditMode) {
             cubeGroup.rotation.y += 0.002;
             cubeGroup.rotation.x += 0.001;
         }
@@ -224,14 +242,35 @@ window.init3DCube = function(scannedColors) {
         return { axis, angle, coord, filterValue };
     }
 
-    const friendlyMoveNames = {
-        'U': "위쪽(하양) 면을 ⬅️왼쪽으로", 'U\'': "위쪽(하양) 면을 ➡️오른쪽으로", 'U2': "위쪽(하양) 면을 두 번",
-        'D': "아랫쪽(노랑) 면을 ➡️오른쪽으로", 'D\'': "아랫쪽(노랑) 면을 ⬅️왼쪽으로", 'D2': "아랫쪽(노랑) 면을 두 번",
-        'R': "오른쪽(빨강) 면을 ⬆️위로", 'R\'': "오른쪽(빨강) 면을 ⬇️아래로", 'R2': "오른쪽(빨강) 면을 두 번",
-        'L': "왼쪽(주황) 면을 ⬇️아래로", 'L\'': "왼쪽(주황) 면을 ⬆️위로", 'L2': "왼쪽(주황) 면을 두 번",
-        'F': "앞쪽(초록) 면을 🔄시계방향으로", 'F\'': "앞쪽(초록) 면을 🔄반시계방향으로", 'F2': "앞쪽(초록) 면을 두 번",
-        'B': "뒷쪽(파랑) 면을 🔄반시계방향으로", 'B\'': "뒷쪽(파랑) 면을 🔄시계방향으로", 'B2': "뒷쪽(파랑) 면을 두 번"
+    // Directions as seen from the front, with green in front and white on top
+    const MOVE_GUIDE = {
+        U: { face: '위쪽', dirs: ['left', 'right'] },
+        D: { face: '아래쪽', dirs: ['right', 'left'] },
+        R: { face: '오른쪽', dirs: ['up', 'down'] },
+        L: { face: '왼쪽', dirs: ['down', 'up'] },
+        F: { face: '앞쪽', dirs: ['cw', 'ccw'] },
+        B: { face: '뒤쪽', dirs: ['ccw', 'cw'] }
     };
+    const DIRECTIONS = {
+        left: ['왼쪽으로', '<path d="M20 12H4"/><path d="M11 5l-7 7 7 7"/>'],
+        right: ['오른쪽으로', '<path d="M4 12h16"/><path d="M13 5l7 7-7 7"/>'],
+        up: ['위로', '<path d="M12 20V4"/><path d="M5 11l7-7 7 7"/>'],
+        down: ['아래로', '<path d="M12 4v16"/><path d="M5 13l7 7 7-7"/>'],
+        cw: ['시계 방향으로', '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/>'],
+        ccw: ['반시계 방향으로', '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/>']
+    };
+
+    function renderMove(move) {
+        const { face, dirs } = MOVE_GUIDE[move[0]];
+        const [dirText, icon] = DIRECTIONS[dirs[move[1] === "'" ? 1 : 0]];
+        const center = window.globalScannedColors[move[0]][4];
+        const isLight = center === 0xFFFFFF || center === 0xFFFF00 || center === 0xFF8800;
+        const fromFront = move[0] === 'B' ? ', 앞에서 본 방향' : '';
+        return `<div class="move">
+            <div class="move-tile" style="background:${toCssColor(center)};color:${isLight ? '#0B0B0D' : '#FFFFFF'}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></div>
+            <div><h2>${face} 면을 ${dirText}${move[1] === '2' ? ' 두 번' : ''}</h2><p class="muted">${COLOR_NAMES[center]} 면, 회전 기호 ${move}${fromFront}</p></div>
+        </div>`;
+    }
 
     window.isAnimatingMove = false;
 
@@ -312,21 +351,21 @@ window.init3DCube = function(scannedColors) {
                 const y = Math.round(cubelet.position.y / 1.05);
                 const z = Math.round(cubelet.position.z / 1.05);
                 
-                cubelet.material[0].color.setHex(x===1 ? getFaceColor('R', x, y, z, window.globalScannedColors) : 0x222222);
-                cubelet.material[1].color.setHex(x===-1 ? getFaceColor('L', x, y, z, window.globalScannedColors) : 0x222222);
-                cubelet.material[2].color.setHex(y===1 ? getFaceColor('U', x, y, z, window.globalScannedColors) : 0x222222);
-                cubelet.material[3].color.setHex(y===-1 ? getFaceColor('D', x, y, z, window.globalScannedColors) : 0x222222);
-                cubelet.material[4].color.setHex(z===1 ? getFaceColor('F', x, y, z, window.globalScannedColors) : 0x222222);
-                cubelet.material[5].color.setHex(z===-1 ? getFaceColor('B', x, y, z, window.globalScannedColors) : 0x222222);
+                cubelet.material[0].color.setHex(x===1 ? getFaceColor('R', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                cubelet.material[1].color.setHex(x===-1 ? getFaceColor('L', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                cubelet.material[2].color.setHex(y===1 ? getFaceColor('U', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                cubelet.material[3].color.setHex(y===-1 ? getFaceColor('D', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                cubelet.material[4].color.setHex(z===1 ? getFaceColor('F', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                cubelet.material[5].color.setHex(z===-1 ? getFaceColor('B', x, y, z, window.globalScannedColors) : BODY_COLOR);
             }
         });
     };
 
     window.tryCalculateSolve = function() {
-        instEl.innerText = "해결책을 계산 중입니다...";
+        instEl.innerText = "푸는 방법을 계산하고 있습니다.";
         setModeEnabled(false);
-        document.getElementById('prevStepBtn').style.display = 'none';
-        document.getElementById('nextStepBtn').style.display = 'none';
+        document.getElementById('prevStepBtn').hidden = true;
+        document.getElementById('nextStepBtn').hidden = true;
         
         setTimeout(async () => {
             const modeInput = document.querySelector('input[name="solveMode"]:checked');
@@ -336,10 +375,9 @@ window.init3DCube = function(scannedColors) {
             
             if (result.error) {
                 window.isEditMode = true;
-                instEl.innerHTML = `${result.error}<br><br><span style="color:var(--primary)">👇 아래의 [다시 계산하기] 버튼과 3D 큐브를 이용해 색을 고쳐주세요.</span>`;
-                document.getElementById('prevStepBtn').style.display = 'none';
-                document.getElementById('nextStepBtn').style.display = 'none';
-                document.getElementById('editControls').style.display = 'flex';
+                instEl.innerHTML = `${result.error}<p class="muted">큐브의 칸을 누르면 색이 바뀝니다. 드래그하면 다른 면을 볼 수 있습니다.</p>`;
+                document.getElementById('editControls').hidden = false;
+                document.getElementById('recalcBtn').hidden = false;
                 // Reset rotation to front view for easy editing
                 cubeGroup.rotation.set(0,0,0);
                 return;
@@ -348,8 +386,8 @@ window.init3DCube = function(scannedColors) {
             // Success, starting solve mode
             window.isEditMode = false;
             window.isSolveMode = true; // Stop auto-rotation
-            document.getElementById('editControls').style.display = 'none';
-            document.getElementById('nextStepBtn').style.display = 'inline-block';
+            document.getElementById('editControls').hidden = true;
+            document.getElementById('recalcBtn').hidden = true;
             
             // Reset rotation to a stable front-facing view
             cubeGroup.rotation.set(0, 0, 0);
@@ -358,36 +396,30 @@ window.init3DCube = function(scannedColors) {
             const moveMetadata = result.moveMetadata; // only available in edu mode
             
             if (!moves || moves.length === 0) {
-                instEl.innerHTML = "🎉 이미 모두 맞춰져 있습니다!";
-                document.getElementById('prevStepBtn').style.display = 'none';
-                document.getElementById('nextStepBtn').style.display = 'none';
+                instEl.innerHTML = "<h2>이미 모두 맞춰져 있습니다</h2>";
                 return;
             }
 
             let currentStep = 0;
             
             function updateStepUI() {
-                document.getElementById('prevStepBtn').style.display = currentStep > 0 ? 'inline-block' : 'none';
-                document.getElementById('nextStepBtn').style.display = currentStep < moves.length ? 'inline-block' : 'none';
+                document.getElementById('prevStepBtn').hidden = false;
+                document.getElementById('prevStepBtn').disabled = currentStep === 0;
+                document.getElementById('nextStepBtn').hidden = currentStep >= moves.length;
                 
                 if(currentStep >= moves.length) {
-                    instEl.innerHTML = "🎉 축하합니다! 큐브를 모두 맞췄습니다!";
+                    instEl.innerHTML = "<h2>큐브를 모두 맞췄습니다</h2>";
                     return;
                 }
                 const move = moves[currentStep];
                 let phaseHtml = "";
-                if (moveMetadata && moveMetadata[currentStep]) {
+                if (moveMetadata) {
                     const meta = moveMetadata[currentStep];
-                    if (meta.desc) {
-                        phaseHtml += `<div style="background:#DBEAFE; color:#1D4ED8; padding:8px; border-radius:6px; margin-bottom:8px; font-weight:bold; font-size:0.95rem; text-align:center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border: 1px solid #BFDBFE;">${meta.desc}</div>`;
-                    }
-                    if (meta.subDesc) {
-                        phaseHtml += `<div style="background:#FEF3C7; color:#B45309; padding:8px; border-radius:6px; margin-bottom:12px; font-size:0.9rem; border: 1px solid #FDE68A; line-height: 1.4;">📖 <b>어떤 공식인가요?:</b> ${meta.subDesc}<br><span style="font-size:0.8rem; color:#92400E; margin-top:4px; display:inline-block;">(현재 공식 진행도: 총 ${meta.algLength}번 중에 ${meta.algIndex}번째 회전)</span></div>`;
-                    }
+                    phaseHtml = `<div class="phase"><h3>${meta.desc}</h3><p>${meta.subDesc}</p><p class="muted">이 공식의 ${meta.algLength}번 중 ${meta.algIndex}번째 회전</p></div>`;
                 }
-                const badge = `<span style="background:#1F2937; color:#FCD34D; padding:3px 8px; border-radius:4px; font-family:monospace; margin-right:5px; font-size:1.1rem;">${move}</span>`;
-                
-                instEl.innerHTML = `${phaseHtml}<span style="font-size:0.85rem;color:#4B5563;display:block;margin-bottom:8px;">💡 기준 방향: 항상 <b>초록색을 앞</b>, <b>하얀색을 위</b>로 두고 잡은 상태에서 똑같이 따라하세요! 화면을 드래그해서 뒷면을 볼 수 있습니다.</span><strong style="font-size:1.1rem;color:var(--primary); line-height:1.5;">${currentStep+1}/${moves.length}단계: ${badge} ${friendlyMoveNames[move] || ''}</strong>`;
+                const percent = (currentStep + 1) / moves.length * 100;
+
+                instEl.innerHTML = `${renderMove(move)}<div class="progress"><div style="width:${percent}%"></div></div><p class="muted small">${moves.length}번 중 ${currentStep + 1}번째. 초록 면을 앞, 하얀 면을 위로 잡고 따라 하세요.</p>${phaseHtml}`;
             }
 
             updateStepUI();
@@ -399,7 +431,6 @@ window.init3DCube = function(scannedColors) {
             newNextBtn.addEventListener('click', () => {
                 if (window.isAnimatingMove || currentStep >= moves.length) return;
                 const move = moves[currentStep];
-                instEl.innerText = "움직이는 중...";
                 animateMove(move, 800, () => {
                     currentStep++;
                     updateStepUI();
@@ -421,7 +452,6 @@ window.init3DCube = function(scannedColors) {
                 currentStep--;
                 const move = moves[currentStep];
                 const inverse = getInverseMove(move);
-                instEl.innerText = "이전 상태로 되돌리는 중...";
                 animateMove(inverse, 400, () => {
                     updateStepUI();
                 });
@@ -454,12 +484,12 @@ window.init3DCube = function(scannedColors) {
                    const z = Math.round(cubelet.userData.z);
                    cubelet.position.set(x * 1.05, y * 1.05, z * 1.05);
 
-                   cubelet.material[0].color.setHex(x===1 ? getFaceColor('R', x, y, z, window.globalScannedColors) : 0x222222);
-                   cubelet.material[1].color.setHex(x===-1 ? getFaceColor('L', x, y, z, window.globalScannedColors) : 0x222222);
-                   cubelet.material[2].color.setHex(y===1 ? getFaceColor('U', x, y, z, window.globalScannedColors) : 0x222222);
-                   cubelet.material[3].color.setHex(y===-1 ? getFaceColor('D', x, y, z, window.globalScannedColors) : 0x222222);
-                   cubelet.material[4].color.setHex(z===1 ? getFaceColor('F', x, y, z, window.globalScannedColors) : 0x222222);
-                   cubelet.material[5].color.setHex(z===-1 ? getFaceColor('B', x, y, z, window.globalScannedColors) : 0x222222);
+                   cubelet.material[0].color.setHex(x===1 ? getFaceColor('R', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                   cubelet.material[1].color.setHex(x===-1 ? getFaceColor('L', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                   cubelet.material[2].color.setHex(y===1 ? getFaceColor('U', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                   cubelet.material[3].color.setHex(y===-1 ? getFaceColor('D', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                   cubelet.material[4].color.setHex(z===1 ? getFaceColor('F', x, y, z, window.globalScannedColors) : BODY_COLOR);
+                   cubelet.material[5].color.setHex(z===-1 ? getFaceColor('B', x, y, z, window.globalScannedColors) : BODY_COLOR);
                }
             });
             window.tryCalculateSolve();

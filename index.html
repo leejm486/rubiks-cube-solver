@@ -2,15 +2,16 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>매직 큐브 해결사</title>
     
     <!-- PWA Settings -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1F2937">
+    <meta name="theme-color" content="#0B0B0D">
     <link rel="apple-touch-icon" href="icon.svg">
     
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap">
+    <link rel="stylesheet" href="style.css?v=14">
     <!-- Three.js from CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <!-- Cube.js for solving algorithm -->
@@ -24,95 +25,94 @@
 </head>
 <body>
     <div id="app">
-        <!-- Header -->
-        <header>
-            <h1>매직 큐브 해결사 🎲</h1>
-            <p id="instructionText">준비 완료! [카메라 켜기] 버튼을 눌러주세요.</p>
-            <div id="cubeGuide" class="cube-guide" style="display: none;">
-                <div class="guide-top" id="guideTop">위: 하양</div>
-                <div class="guide-front" id="guideFront">앞: 초록</div>
-                <div class="guide-right" id="guideRight">우: 빨강</div>
-            </div>
-        </header>
-
         <!-- Camera Section -->
         <div id="cameraSection" class="section">
             <div class="video-container">
+                <img id="heroCube" src="hero.svg" alt="">
                 <video id="videoFeed" autoplay playsinline muted></video>
                 <canvas id="overlayCanvas"></canvas>
+                <div id="faceStatus" class="face-status" hidden>
+                    <div class="face-bars">
+                        <div class="face-indicator" id="ind-F"></div>
+                        <div class="face-indicator" id="ind-R"></div>
+                        <div class="face-indicator" id="ind-B"></div>
+                        <div class="face-indicator" id="ind-L"></div>
+                        <div class="face-indicator" id="ind-U"></div>
+                        <div class="face-indicator" id="ind-D"></div>
+                    </div>
+                    <p id="faceCount"></p>
+                </div>
             </div>
-            
-            <div class="controls">
-                <button id="startCameraBtn" class="btn primary">카메라 켜기</button>
-                <button id="prevFaceBtn" class="btn secondary" style="display: none; margin-right: 5px;">⬅️ 이전 면 다시 찍기</button>
-                <button id="captureFaceBtn" class="btn action" style="display: none;">📸 수동으로 찍기</button>
-            </div>
-            <p id="autoCaptureStatus" style="display: none; color: var(--action); font-weight: bold; font-size: 0.9rem;">✨색상 초점이 맞으면 자동으로 촬영됩니다.</p>
-            
-            <div id="faceStatus" class="status-bar">
-                <div class="face-indicator" id="ind-F">앞(초록)</div>
-                <div class="face-indicator" id="ind-R">우(빨강)</div>
-                <div class="face-indicator" id="ind-B">뒤(파랑)</div>
-                <div class="face-indicator" id="ind-L">좌(주황)</div>
-                <div class="face-indicator" id="ind-U">위(하양)</div>
-                <div class="face-indicator" id="ind-D">아래(노랑)</div>
+
+            <div class="sheet">
+                <div class="sheet-head">
+                    <div id="cubeGuide" class="cube-guide" aria-hidden="true" hidden>
+                        <div id="guideTop"></div>
+                        <div id="guideFront"></div>
+                    </div>
+                    <div>
+                        <h1 id="faceTitle">매직 큐브 해결사</h1>
+                        <p id="instructionText">큐브의 여섯 면을 찍으면 맞추는 순서를 알려 드립니다.</p>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="startCameraBtn" class="btn primary">카메라 켜기</button>
+                    <button type="button" id="prevFaceBtn" class="btn icon" aria-label="이전 면 다시 찍기" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                    <button type="button" id="captureFaceBtn" class="btn primary" hidden>직접 찍기</button>
+                </div>
             </div>
         </div>
 
         <!-- Face Confirm Section -->
-        <div id="confirmSection" class="section" style="display: none;">
-            <h2>인식된 색상이 맞나요?</h2>
-            <p style="color: #EF4444; font-weight: bold; font-size: 0.9rem; margin-bottom: 20px;">
-                💡 틀린 색상이 있다면 해당 네모를 톡톡 터치해서 색을 직접 바꿔주세요!
-            </p>
+        <div id="confirmSection" class="section padded" hidden>
+            <div>
+                <h1>이 색이 맞나요?</h1>
+                <p class="muted">틀린 칸을 누르면 색이 바뀝니다.</p>
+            </div>
             <div id="confirmGrid" class="confirm-grid"></div>
-            <div class="controls" style="margin-top: 20px; flex-wrap: wrap;">
-                <button id="confirmPrevBtn" class="btn secondary" style="display:none; margin-bottom: 5px;">⬅️ 이전 면 다시 찍기</button>
-                <button id="rejectBtn" class="btn secondary" style="margin-bottom: 5px;">🔄 현재 면 다시 찍기</button>
-                <button id="acceptBtn" class="btn primary" style="margin-bottom: 5px; flex-grow: 1;">✅ 이대로 확정</button>
+            <div class="controls">
+                <button type="button" id="confirmPrevBtn" class="btn icon" aria-label="이전 면 다시 찍기" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <button type="button" id="rejectBtn" class="btn icon" aria-label="현재 면 다시 찍기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/></svg></button>
+                <button type="button" id="acceptBtn" class="btn primary">이대로 확정</button>
             </div>
         </div>
 
         <!-- 3D Result Section -->
-        <div id="resultSection" class="section" style="display: none;">
-            <h2>이렇게 돌려보세요!</h2>
-            
-            <div id="modeSelection" style="text-align:center; margin-bottom: 15px; background:#f3f4f6; padding:10px; border-radius:8px;">
-                <label style="font-weight:bold; font-size:1.0rem; cursor:pointer;">
-                    <input type="radio" name="solveMode" value="fast" checked> ⚡초고속 풀이(20단계)
-                </label>
-                <label style="font-weight:bold; font-size:1.0rem; cursor:pointer; margin-left:15px; display:inline-block; margin-top:5px;">
-                    <input type="radio" name="solveMode" value="edu"> 🎓원리학습 풀이(초보자용 80단계)
-                </label>
+        <div id="resultSection" class="section padded" hidden>
+            <div id="modeSelection" class="mode">
+                <label><input type="radio" name="solveMode" value="fast" checked><span>빠른 풀이</span></label>
+                <label><input type="radio" name="solveMode" value="edu"><span>원리 학습</span></label>
             </div>
-            
+
             <div id="cube3DContainer"></div>
-            
-            <div class="controls">
-                <button id="prevStepBtn" class="btn secondary">⬅️ 이전</button>
-                <button id="nextStepBtn" class="btn primary">다음 ➡️</button>
-                <button id="resetAppBtn" class="btn secondary" style="background:#E5E7EB; color:#4B5563; margin-left:10px;">🏠 처음으로</button>
-            </div>
-            <div id="editControls" class="controls" style="display: none; flex-direction: column; align-items: center; margin-top: 15px;">
-                <p style="color: #EF4444; font-size: 0.9rem; font-weight: bold; margin-bottom: 10px;">💡 조각 하나가 아닌, 한쪽 면 스캔이 전체적으로 돌아간 것 같다면 아래 버튼으로 면 방향을 교정하세요!</p>
-                <div style="display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin-bottom: 15px;">
-                    <button class="btn secondary" style="font-size:0.8rem; padding:8px 12px;" onclick="window.rotateFaceGlobal('U')">위(하양) 회전</button>
-                    <button class="btn secondary" style="font-size:0.8rem; padding:8px 12px;" onclick="window.rotateFaceGlobal('D')">아래(노랑) 회전</button>
-                    <button class="btn secondary" style="font-size:0.8rem; padding:8px 12px;" onclick="window.rotateFaceGlobal('F')">앞(초록) 회전</button>
-                    <button class="btn secondary" style="font-size:0.8rem; padding:8px 12px;" onclick="window.rotateFaceGlobal('B')">뒤(파랑) 회전</button>
-                    <button class="btn secondary" style="font-size:0.8rem; padding:8px 12px;" onclick="window.rotateFaceGlobal('L')">왼(주황) 회전</button>
-                    <button class="btn secondary" style="font-size:0.8rem; padding:8px 12px;" onclick="window.rotateFaceGlobal('R')">오른(빨강) 회전</button>
+
+            <div id="stepInstruction" aria-live="polite">준비 중입니다.</div>
+
+            <div id="editControls" hidden>
+                <p class="muted">한 면이 통째로 돌아가 있다면 그 면을 눌러 90도씩 돌리세요.</p>
+                <div class="face-rotate">
+                    <button type="button" onclick="window.rotateFaceGlobal('U')"><i style="background: #FFFFFF"></i>위</button>
+                    <button type="button" onclick="window.rotateFaceGlobal('D')"><i style="background: #FFD21A"></i>아래</button>
+                    <button type="button" onclick="window.rotateFaceGlobal('F')"><i style="background: #00964A"></i>앞</button>
+                    <button type="button" onclick="window.rotateFaceGlobal('B')"><i style="background: #1258D6"></i>뒤</button>
+                    <button type="button" onclick="window.rotateFaceGlobal('L')"><i style="background: #FF7A1A"></i>왼쪽</button>
+                    <button type="button" onclick="window.rotateFaceGlobal('R')"><i style="background: #D21F3C"></i>오른쪽</button>
                 </div>
-                <button id="recalcBtn" class="btn action">🔄 수정을 끝내고 다시 계산하기</button>
             </div>
-            <p id="stepInstruction" class="step-text">준비 중입니다...</p>
+
+            <div class="controls">
+                <button type="button" id="resetAppBtn" class="btn icon" aria-label="처음으로"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg></button>
+                <button type="button" id="prevStepBtn" class="btn icon" aria-label="이전 회전" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <button type="button" id="recalcBtn" class="btn primary" hidden>다시 계산하기</button>
+                <button type="button" id="nextStepBtn" class="btn primary" hidden>다음 회전</button>
+            </div>
         </div>
     </div>
 
     <!-- Application Scripts -->
-    <script src="camera.js?v=13"></script>
-    <script src="cube3d.js?v=13"></script>
-    <script src="solver.js?v=13"></script>
+    <script src="camera.js?v=14"></script>
+    <script src="cube3d.js?v=14"></script>
+    <script src="solver.js?v=14"></script>
     
     <!-- PWA Service Worker Registration -->
     <script>

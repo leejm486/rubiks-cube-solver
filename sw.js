@@ -1,13 +1,14 @@
-const CACHE_NAME = 'cube-solver-v13';
+const CACHE_NAME = 'cube-solver-v14';
 const ASSETS = [
     './',
     './index.html',
-    './style.css?v=13',
-    './camera.js?v=13',
-    './cube3d.js?v=13',
-    './solver.js?v=13',
+    './style.css?v=14',
+    './camera.js?v=14',
+    './cube3d.js?v=14',
+    './solver.js?v=14',
     './manifest.json',
     './icon.svg',
+    './hero.svg',
     'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
     'https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/cube.min.js',
     'https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js',

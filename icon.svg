@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="100" fill="#1F2937"/>
-  <text x="50%" y="55%" font-size="300" text-anchor="middle" dominant-baseline="middle">🎲</text>
+  <rect width="512" height="512" fill="#0B0B0D"/>
+  <rect x="111" y="111" width="88" height="88" rx="18" fill="#D21F3C"/>
+  <rect x="212" y="111" width="88" height="88" rx="18" fill="#FFFFFF"/>
+  <rect x="313" y="111" width="88" height="88" rx="18" fill="#FF7A1A"/>
+  <rect x="111" y="212" width="88" height="88" rx="18" fill="#1258D6"/>
+  <rect x="212" y="212" width="88" height="88" rx="18" fill="#00964A"/>
+  <rect x="313" y="212" width="88" height="88" rx="18" fill="#FFD21A"/>
+  <rect x="111" y="313" width="88" height="88" rx="18" fill="#FFFFFF"/>
+  <rect x="212" y="313" width="88" height="88" rx="18" fill="#FF7A1A"/>
+  <rect x="313" y="313" width="88" height="88" rx="18" fill="#D21F3C"/>
 </svg>

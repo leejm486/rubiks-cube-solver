@@ -32,10 +32,10 @@ function validateColorCounts(cubeString) {
         if(counts[cubeString[i]] !== undefined) counts[cubeString[i]]++;
     }
     const errors = [];
-    const colorNames = { 'U': '⚪하얀색', 'D': '🟡노란색', 'F': '🟢초록색', 'B': '🔵파란색', 'L': '🟠주황색', 'R': '🔴빨간색' };
+    const colorNames = { 'U': '하얀색', 'D': '노란색', 'F': '초록색', 'B': '파란색', 'L': '주황색', 'R': '빨간색' };
     for(const face in counts) {
         if(counts[face] !== 9) {
-            errors.push(`${colorNames[face]}: ${counts[face]}개 (정상치 9개와 다름)`);
+            errors.push(`${colorNames[face]} ${counts[face]}개`);
         }
     }
     return errors.length ? errors : null;
@@ -111,7 +111,7 @@ function createOuterMoveConverter() {
 window.loadCfopSolver = async () => (await import('https://esm.sh/rubiks-cube-solver@1.2.0/es2022/rubiks-cube-solver.bundle.mjs')).default;
 
 function impossibleCubeError(cubeString, reason) {
-    return { error: `🚨 큐브 조각의 배치가 존재할 수 없는 상태입니다.<br><br>👉 <b>조치 방법:</b><br>1. 스캔 방향이 통째로 90도 틀어졌을 수 있습니다. 아래의 <b>[면 회전 버튼]</b>을 통해 교정해 보세요.<br>2. 큐브 자체의 조각이 강제로 돌아갔거나(코너가 꺾임) 잘못 조립되었을 가능성이 높습니다.<br><br><b>수동 확인용 디버그 코드 (복사해서 알려주세요!):</b><br><div style="font-family:monospace; background:#eee; padding:5px; margin-top:5px; border-radius:3px; word-break: break-all;">String: ${cubeString}<br>Error: ${reason}</div>` };
+    return { error: `<h2>실제 큐브에서 나올 수 없는 상태입니다</h2><p>${reason}. 잘못 읽힌 칸이나 돌아간 면이 있는지 확인하세요. 모두 맞다면 큐브 조각이 비틀렸거나 잘못 조립된 것일 수 있습니다.</p><details><summary>오류 코드 보기</summary><code>${cubeString}</code></details>` };
 }
 
 async function solveCube(scannedColors, mode = 'fast') {
@@ -119,7 +119,7 @@ async function solveCube(scannedColors, mode = 'fast') {
     
     const countErrors = validateColorCounts(cubeString);
     if(countErrors) {
-        return { error: `🚨 색상 개수가 9개씩 맞지 않습니다!<br><br>[입력된 개수 오류]<br>${countErrors.join('<br>')}<br><br>각 색깔은 정확히 9개씩이어야 합니다. 스캔 과정을 처음부터 다시 꼼꼼히 진행해주세요.` };
+        return { error: `<h2>색 개수가 맞지 않습니다</h2><p>각 색은 9개씩이어야 합니다. 지금은 ${countErrors.join(', ')}입니다.</p>` };
     }
 
     const impossibleReason = findImpossibleReason(cubeString);
@@ -179,15 +179,15 @@ async function solveCube(scannedColors, mode = 'fast') {
                 });
             };
 
-            parseMoves(movesObj.cross, 'Cross', '🌟 1단계: 하얀색 십자가(Cross) 맞추기', (i, total) => `이 공식은 하얀색 십자가의 <b>${i+1}번째 모서리 조각</b>을 제자리에 넣는 과정입니다.`);
-            parseMoves(movesObj.f2l, 'F2L', '🏢 2단계: 1층과 2층(F2L) 동시에 맞추기', (i, total) => `이 공식은 1층 코너와 2층 엣지를 하나로 묶어 <b>${i+1}번째 기둥</b>을 완성하여 꽂아넣는 과정입니다.`);
-            parseMoves(movesObj.oll, 'OLL', '🎨 3단계: 아랫면(노란색) 전체 색칠하기(OLL)', (i, total) => `이 공식은 조각의 위치 상관없이 <b>아랫면 전체를 무조건 노란색으로 뒤집는 OLL 공식</b>입니다.`);
-            parseMoves(movesObj.pll, 'PLL', '🎉 4단계: 마지막 3층까지 완벽하게 완성!(PLL)', (i, total) => `모든 색상을 완벽하게 맞추기 위해 <b>테두리 조각들의 위치를 서로 교환하는 마무리 PLL 공식</b>입니다.`);
+            parseMoves(movesObj.cross, 'Cross', '1단계. 하얀 십자가 (Cross)', (i, total) => `이 공식은 하얀색 십자가의 <b>${i+1}번째 모서리 조각</b>을 제자리에 넣는 과정입니다.`);
+            parseMoves(movesObj.f2l, 'F2L', '2단계. 1층과 2층 함께 맞추기 (F2L)', (i, total) => `이 공식은 1층 코너와 2층 엣지를 하나로 묶어 <b>${i+1}번째 기둥</b>을 완성하여 꽂아넣는 과정입니다.`);
+            parseMoves(movesObj.oll, 'OLL', '3단계. 아랫면을 노란색으로 (OLL)', (i, total) => `이 공식은 조각의 위치 상관없이 <b>아랫면 전체를 무조건 노란색으로 뒤집는 OLL 공식</b>입니다.`);
+            parseMoves(movesObj.pll, 'PLL', '4단계. 마지막 층 완성 (PLL)', (i, total) => `모든 색상을 완벽하게 맞추기 위해 <b>테두리 조각들의 위치를 서로 교환하는 마무리 PLL 공식</b>입니다.`);
 
             return { moves: finalMoves.map(m => m.move), moveMetadata: finalMoves };
         } catch(err) {
             console.error("Education solver error:", err);
-            return { error: `교육용 해법을 계산하는 중 에러가 발생했습니다.<br>오류: ${err.message}` };
+            return { error: `<h2>원리 학습 풀이를 불러오지 못했습니다</h2><p>인터넷 연결을 확인하거나 빠른 풀이를 선택하세요. (${err.message})</p>` };
         }
     }
 }

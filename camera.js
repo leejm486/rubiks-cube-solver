@@ -8,22 +8,36 @@ const captureBtn = document.getElementById('captureFaceBtn');
 
 const faceOrder = ['F', 'R', 'B', 'L', 'U', 'D'];
 const faceHints = {
-    'F': '가장 처음 시작입니다.<br><span style="color:#e91e63;">①번 팁: 하얀색 블록을 [위]로 향하게 해주세요.</span><br>정면에 <strong>🟢초록색 중앙</strong> 블록이 오도록 찍어주세요!',
-    'R': '방금 든 상태에서, 큐브 <strong>전체</strong>를 <strong>⬅️왼쪽으로 한 번</strong> 돌리세요.<br>(여전히 하얀색이 [위]여야 합니다!)<br>정면에 <strong>🔴빨간색 중앙</strong> 블록을 찍어주세요!',
-    'B': '한 번 더 큐브를 <strong>⬅️왼쪽으로</strong> 돌리세요.<br>(여전히 하얀색이 [위]여야 합니다!)<br>정면에 <strong>🔵파란색 중앙</strong> 블록을 찍어주세요!',
-    'L': '한 번 더 큐브를 <strong>⬅️왼쪽으로</strong> 돌리세요.<br>(여전히 하얀색이 [위]여야 합니다!)<br>정면에 <strong>🟠주황색 중앙</strong> 블록을 찍어주세요!',
-    'U': '잘하셨어요! 이제 첫 (초록색) 상태로 다시 돌린 후,<br>큐브를 전체적으로 <strong>↘️아래로(인사하듯)</strong> 숙여주세요.<br>정면에 <strong>⚪하얀색 중앙</strong> 블록을 찍어주세요!',
-    'D': '마지막입니다!<br>하얀색 면에서 큐브를 완전히 <strong>🔄뒤집어</strong>서 아랫면을 보여주세요.<br>정면에 <strong>🟡노란색 중앙</strong> 블록을 찍어주세요!'
+    'F': ['초록 면을 맞추세요', '하얀 면이 위로 오게 잡으면 자동으로 찍힙니다.'],
+    'R': ['빨간 면을 맞추세요', '하얀 면을 위로 둔 채 큐브를 왼쪽으로 한 번 돌리세요.'],
+    'B': ['파란 면을 맞추세요', '하얀 면을 위로 둔 채 왼쪽으로 한 번 더 돌리세요.'],
+    'L': ['주황 면을 맞추세요', '하얀 면을 위로 둔 채 왼쪽으로 한 번 더 돌리세요.'],
+    'U': ['하얀 면을 맞추세요', '초록 면으로 돌아온 뒤 앞으로 숙이세요. 파란 면이 위로 옵니다.'],
+    'D': ['노란 면을 맞추세요', '큐브를 위아래로 뒤집으세요. 초록 면이 위로 옵니다.']
 };
+const faceLabels = { 'F': '앞면', 'R': '오른쪽 면', 'B': '뒷면', 'L': '왼쪽 면', 'U': '윗면', 'D': '아랫면' };
 
-const guideColors = {
-    'F': { top: ['하양', '#FFFFFF', '#000'], front: ['초록', '#10B981', '#fff'], right: ['빨강', '#EF4444', '#fff'] },
-    'R': { top: ['하양', '#FFFFFF', '#000'], front: ['빨강', '#EF4444', '#fff'], right: ['파랑', '#3B82F6', '#fff'] },
-    'B': { top: ['하양', '#FFFFFF', '#000'], front: ['파랑', '#3B82F6', '#fff'], right: ['주황', '#F97316', '#fff'] },
-    'L': { top: ['하양', '#FFFFFF', '#000'], front: ['주황', '#F97316', '#fff'], right: ['초록', '#10B981', '#fff'] },
-    'U': { top: ['파랑', '#3B82F6', '#fff'], front: ['하양', '#FFFFFF', '#000'], right: ['빨강', '#EF4444', '#fff'] },
-    'D': { top: ['초록', '#10B981', '#fff'], front: ['노랑', '#EAB308', '#000'], right: ['빨강', '#EF4444', '#fff'] }
+// Face that must point up while each face is scanned
+const guideTops = { 'F': 'U', 'R': 'U', 'B': 'U', 'L': 'U', 'U': 'B', 'D': 'F' };
+
+// Scanned hex values are identifiers; these are the colors shown on screen
+const DISPLAY_COLORS = {
+    0xFFFFFF: 0xFFFFFF,
+    0xFFFF00: 0xFFD21A,
+    0x00FF00: 0x00964A,
+    0x0000FF: 0x1258D6,
+    0xFF8800: 0xFF7A1A,
+    0xFF0000: 0xD21F3C
 };
+const COLOR_NAMES = {
+    0xFFFFFF: '하얀',
+    0xFFFF00: '노란',
+    0x00FF00: '초록',
+    0x0000FF: '파란',
+    0xFF8800: '주황',
+    0xFF0000: '빨간'
+};
+const toCssColor = hex => '#' + DISPLAY_COLORS[hex].toString(16).padStart(6, '0');
 
 const EXPECTED_CENTERS = {
     'F': 0x00FF00, // Green
@@ -56,7 +70,7 @@ function resizeCanvas() {
     canvas.width = video.clientWidth;
     canvas.height = video.clientHeight;
 }
-window.addEventListener('resize', resizeCanvas);
+new ResizeObserver(resizeCanvas).observe(video);
 
 function extractColors() {
     const size = Math.min(canvas.width, canvas.height) * 0.7;
@@ -106,10 +120,8 @@ function drawGrid() {
             const cy = canvas.height / 2;
             const step = size / 3;
 
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(cx - size/2, cy - size/2, size, size);
-
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.5;
             ctx.beginPath();
             for (let i = 1; i < 3; i++) {
                 ctx.moveTo(cx - size/2 + i * step, cy - size/2);
@@ -119,13 +131,28 @@ function drawGrid() {
             }
             ctx.stroke();
 
-            ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+            // Corner brackets
+            const half = size / 2, arm = size * 0.12, radius = 14;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            for (const sx of [-1, 1]) {
+                for (const sy of [-1, 1]) {
+                    const x = cx + sx * half, y = cy + sy * half;
+                    ctx.moveTo(x, y - sy * arm);
+                    ctx.arcTo(x, y, x - sx * arm, y, radius);
+                    ctx.lineTo(x - sx * arm, y);
+                }
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
             for (let row = 0; row < 3; row++) {
                 for (let col = 0; col < 3; col++) {
                     const px = cx - size/2 + (col + 0.5) * step;
                     const py = cy - size/2 + (row + 0.5) * step;
                     ctx.beginPath();
-                    ctx.arc(px, py, 6, 0, Math.PI * 2);
+                    ctx.arc(px, py, 3, 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
@@ -192,10 +219,11 @@ startBtn.addEventListener('click', async () => {
         // Safari iOS requires explicit play() call after setting srcObject
         await video.play();
 
-        startBtn.style.display = 'none';
-        captureBtn.style.display = 'inline-block';
-        document.getElementById('autoCaptureStatus').style.display = 'block';
-        document.getElementById('cubeGuide').style.display = 'block';
+        startBtn.hidden = true;
+        captureBtn.hidden = false;
+        document.getElementById('heroCube').hidden = true;
+        document.getElementById('faceStatus').hidden = false;
+        document.getElementById('cubeGuide').hidden = false;
         
         updateUI();
         drawGrid();
@@ -217,32 +245,17 @@ function updateUI() {
     }
     
     isConfirming = false;
-    document.getElementById('cameraSection').style.display = 'block';
-    document.getElementById('confirmSection').style.display = 'none';
-    resizeCanvas(); // Size is 0 if the window was resized while the camera was hidden
-    
-    document.getElementById('prevFaceBtn').style.display = currentFaceIndex > 0 ? 'inline-block' : 'none';
+    document.getElementById('cameraSection').hidden = false;
+    document.getElementById('confirmSection').hidden = true;
+    document.getElementById('prevFaceBtn').hidden = currentFaceIndex === 0;
     
     const face = faceOrder[currentFaceIndex];
-    instructionText.innerHTML = `${faceHints[face]}`;
+    document.getElementById('faceTitle').innerText = faceHints[face][0];
+    instructionText.innerText = faceHints[face][1];
+    document.getElementById('faceCount').innerText = `${faceLabels[face]}, ${currentFaceIndex + 1}/${faceOrder.length}`;
     
-    // Update Cube Guide Colors
-    const guideColor = guideColors[face];
-    const topEl = document.getElementById('guideTop');
-    const frontEl = document.getElementById('guideFront');
-    const rightEl = document.getElementById('guideRight');
-    
-    topEl.innerText = guideColor.top[0];
-    topEl.style.backgroundColor = guideColor.top[1];
-    topEl.style.color = guideColor.top[2];
-    
-    frontEl.innerText = guideColor.front[0];
-    frontEl.style.backgroundColor = guideColor.front[1];
-    frontEl.style.color = guideColor.front[2];
-    
-    rightEl.innerText = guideColor.right[0];
-    rightEl.style.backgroundColor = guideColor.right[1];
-    rightEl.style.color = guideColor.right[2];
+    document.getElementById('guideTop').style.backgroundColor = toCssColor(EXPECTED_CENTERS[guideTops[face]]);
+    document.getElementById('guideFront').style.backgroundColor = toCssColor(EXPECTED_CENTERS[face]);
     
     // Update indicators
     faceOrder.forEach((f, idx) => {
@@ -251,6 +264,8 @@ function updateUI() {
         else if (idx === currentFaceIndex) ind.className = 'face-indicator active';
         else ind.className = 'face-indicator';
     });
+    
+    resizeCanvas(); // Size is 0 if the window was resized while the camera was hidden
 }
 
 function rgbToHsl(r, g, b) {
@@ -287,37 +302,36 @@ function classifyColor(r, g, b) {
 
 function showConfirmUI(classifiedColors) {
     isConfirming = true;
-    document.getElementById('cameraSection').style.display = 'none';
-    document.getElementById('confirmSection').style.display = 'block';
+    document.getElementById('cameraSection').hidden = true;
+    document.getElementById('confirmSection').hidden = false;
     
     const grid = document.getElementById('confirmGrid');
     grid.innerHTML = '';
     
-    document.getElementById('confirmPrevBtn').style.display = currentFaceIndex > 0 ? 'inline-block' : 'none';
+    document.getElementById('confirmPrevBtn').hidden = currentFaceIndex === 0;
     
-    const face = faceOrder[currentFaceIndex];
     // We no longer force center colors here so non-standard layouts work.
     
     // Store localized copy for editing
     window.currentEditingColors = [...classifiedColors];
     
     window.currentEditingColors.forEach((hex, idx) => {
-        const cell = document.createElement('div');
-        cell.className = 'confirm-cell';
-        cell.style.backgroundColor = '#' + hex.toString(16).padStart(6, '0');
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = idx === 4 ? 'confirm-cell center' : 'confirm-cell';
+        const paint = (color) => {
+            cell.style.backgroundColor = toCssColor(color);
+            cell.setAttribute('aria-label', `${idx + 1}번 칸 ${COLOR_NAMES[color]}색`);
+        };
+        paint(hex);
         
         // Tap to cycle color
         cell.onclick = () => {
             let pIdx = PALETTE.indexOf(window.currentEditingColors[idx]);
             pIdx = (pIdx + 1) % PALETTE.length;
             window.currentEditingColors[idx] = PALETTE[pIdx];
-            cell.style.backgroundColor = '#' + PALETTE[pIdx].toString(16).padStart(6, '0');
+            paint(PALETTE[pIdx]);
         };
-        
-        // Add a star indicator to center to show it's important, but still editable
-        if (idx === 4) {
-            cell.innerHTML = '<span style="display:flex;justify-content:center;align-items:center;height:100%;font-size:1.5rem;text-shadow:1px 1px 2px #000;">⭐</span>';
-        }
         
         grid.appendChild(cell);
     });
@@ -332,8 +346,8 @@ captureBtn.addEventListener('click', () => {
 document.getElementById('rejectBtn').addEventListener('click', () => {
     isConfirming = false;
     stableFrames = 0;
-    document.getElementById('cameraSection').style.display = 'block';
-    document.getElementById('confirmSection').style.display = 'none';
+    document.getElementById('cameraSection').hidden = false;
+    document.getElementById('confirmSection').hidden = true;
     resizeCanvas();
 });
 
@@ -360,18 +374,11 @@ document.getElementById('acceptBtn').addEventListener('click', () => {
 
 function completeCapture() {
     if (videoStream) videoStream.getTracks().forEach(track => track.stop());
-    instructionText.innerHTML = "🎉 모든 면의 스캔이 끝났습니다!<br>이제 이 큐브를 어떻게 맞출지 계산해볼게요.";
-    document.getElementById('cubeGuide').style.display = 'none';
-    
-    document.getElementById('cameraSection').style.display = 'none';
-    document.getElementById('confirmSection').style.display = 'none';
-    
-    const resultSection = document.getElementById('resultSection');
-    resultSection.style.display = 'block';
-    resultSection.style.opacity = 0;
+    document.getElementById('cameraSection').hidden = true;
+    document.getElementById('confirmSection').hidden = true;
+    document.getElementById('resultSection').hidden = false;
     
     requestAnimationFrame(() => {
-        resultSection.style.opacity = 1;
         if(window.init3DCube) {
             window.init3DCube(cubeColors); // now returning the confirmed discrete colors directly!
         }
